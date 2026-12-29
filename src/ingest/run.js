@@ -12,6 +12,7 @@ import { fetchDataset, pickResource, resourceChecksum, resourceDownloadUrl } fro
 import { cell, headerIndex, iterateXlsxRows } from '../lib/xlsxStream.js'
 import { TIPO_INDIVIDUAL } from '../lib/privacy.js'
 import { SOURCES } from '../sources.js'
+import { rebuildAggregates } from './aggregates.js'
 import { downloadToFile, localPathFor } from './download.js'
 import {
     mapPrrEntidade,
@@ -553,6 +554,7 @@ export async function runIngest ({
         const entidades = await rebuildEntities()
         const stats = await computeStats()
         await saveStatsSnapshot(stats)
+        await rebuildAggregates({ log })
         const summary = {
             duration_ms: Date.now() - started,
             entidades,

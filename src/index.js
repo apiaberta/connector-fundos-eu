@@ -7,6 +7,7 @@ import { CRON_TZ, INGEST_CRON, PORT, resolveMongoUri } from './config.js'
 import { ensureIndexes } from './db/indexes.js'
 import { EuProject } from './db/models.js'
 import { assertSafeMongoTarget } from './db/mongoUri.js'
+import { aggregatesEmpty, rebuildAggregates } from './ingest/aggregates.js'
 import { runIngest } from './ingest/run.js'
 
 const envPath = resolve(process.cwd(), '.env')
@@ -51,6 +52,11 @@ setImmediate(async () => {
         if (count === 0) {
             app.log.info('eu_projects empty — running initial ingest')
             await runDaily('startup-empty').catch(() => {})
+        } else if (await aggregatesEmpty()) {
+            app.log.info('aggregate collections empty — rebuilding dashboard aggregates')
+            await rebuildAggregates({ log: app.log }).catch(err => {
+                app.log.error({ err }, 'Startup aggregate rebuild failed')
+            })
         }
     } catch (err) {
         app.log.error({ err }, 'Startup ingest failed')

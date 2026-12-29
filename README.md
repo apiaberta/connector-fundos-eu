@@ -62,6 +62,21 @@ O gateway deverá expor estes caminhos como `/v1/fundos-eu/...`.
 - `GET /fundos-eu/projetos/:id` — `id` = `fonte:codigo_operacao`
 - `GET /fundos-eu/stats` — totais por fonte, NIF distintos, empresas, última actualização
 - `GET /fundos-eu/fontes` — cada fonte com URL oficial, licença, `last_modified` e contagens
+- `GET /fundos-eu/agregados/resumo?fonte=&periodo=` — totais pré-calculados por fonte e programa
+- `GET /fundos-eu/agregados/ranking?por=beneficiario&fonte=&programa=&regiao=&tipo=&limit=` — maiores beneficiários identificados
+- `GET /fundos-eu/agregados/regioes?nivel=nuts2|concelho` — montantes e projetos por região
+- `GET /fundos-eu/agregados/programas` — por programa e fundo
+- `GET /fundos-eu/agregados/serie?granularidade=ano` — evolução por ano
+
+Os agregados são recalculados no fim de cada ingestão. No arranque, se as coleções de agregados estiverem vazias e já houver projetos, o pré-cálculo corre uma vez. Todas as respostas de agregados incluem `ultima_atualizacao`, `cobertura` e `regra_dupla_contagem`.
+
+### Regra de não duplicação
+
+- Resumo, regiões, programas e série somam **apenas** `eu_projects` (uma linha por fonte + código da operação).
+- A lista de beneficiários PT2020/REACT-EU **não** é somada à lista de operações.
+- No PRR, os montantes dos projetos **não** são somados aos montantes das entidades.
+- O ranking usa participações com NIF, uma vez por fonte + operação + NIF (fica o maior montante se o mesmo NIF tiver vários papéis). Ficam de fora os indivíduos anonimizados e o papel `Fornecedor`.
+- Quando a participação PT2020 não traz montante, o ranking reparte o montante da operação pela percentagem do beneficiário.
 
 As listas devolvem `{ data, meta, fontes }` (`page`, `limit`, `total`, `pages`). Os nomes dos campos estão em português, em `snake_case`.
 

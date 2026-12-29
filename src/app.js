@@ -1,4 +1,5 @@
 import Fastify from 'fastify'
+import { aggregateRoutes } from './routes/aggregates.js'
 import { dataRoutes } from './routes/data.js'
 import { metaRoutes } from './routes/meta.js'
 import { SERVICE_NAME, SERVICE_VERSION } from './version.js'
@@ -28,5 +29,6 @@ export async function buildApp (opts = {}) {
 
     await app.register(metaRoutes)
     await app.register(dataRoutes)
+    await app.register(aggregateRoutes)
     return app
 }

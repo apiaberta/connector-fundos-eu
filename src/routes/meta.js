@@ -25,7 +25,12 @@ export async function metaPayload () {
             { path: '/v1/fundos-eu/projetos/{id}', method: 'GET', description: 'Detalhe de um projeto' },
             { path: '/v1/fundos-eu/stats', method: 'GET', description: 'Totais por fonte' },
             { path: '/v1/fundos-eu/fontes', method: 'GET', description: 'Fontes oficiais, licenças e last_modified' },
-            { path: '/v1/fundos-eu/meta', method: 'GET', description: 'Metadados do conector' }
+            { path: '/v1/fundos-eu/meta', method: 'GET', description: 'Metadados do conector' },
+            { path: '/v1/fundos-eu/agregados/resumo', method: 'GET', description: 'Totais pré-calculados por fonte e programa' },
+            { path: '/v1/fundos-eu/agregados/ranking', method: 'GET', description: 'Maiores beneficiários identificados' },
+            { path: '/v1/fundos-eu/agregados/regioes', method: 'GET', description: 'Montantes por NUTS II ou concelho' },
+            { path: '/v1/fundos-eu/agregados/programas', method: 'GET', description: 'Montantes por programa e fundo' },
+            { path: '/v1/fundos-eu/agregados/serie', method: 'GET', description: 'Evolução por ano' }
         ],
         stats: {
             ...stats,
