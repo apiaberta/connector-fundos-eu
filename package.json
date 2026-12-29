@@ -4,9 +4,9 @@
   "description": "EU funds beneficiaries and projects (PT2020, PT2030, PRR) connector for API Aberta",
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/index.js",
-    "start": "node src/index.js",
-    "ingest": "node scripts/ingest.js",
+    "dev": "node --watch --max-old-space-size=320 src/index.js",
+    "start": "node --max-old-space-size=320 src/index.js",
+    "ingest": "node --max-old-space-size=320 scripts/ingest.js",
     "test": "find src test scripts -name '*.js' | xargs node --check && node --test --test-concurrency=1 test/*.test.js"
   },
   "dependencies": {

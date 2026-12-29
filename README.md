@@ -20,6 +20,17 @@ Cada resposta da API inclui o bloco `fontes` com o dataset oficial, a licença, 
 
 Os XLSX são lidos em *streaming* (ExcelJS). O ficheiro completo nunca é carregado para memória.
 
+## Memória
+
+Medição local da ingestão de **PRR entidades** (859 117 linhas, XLSX de 46 MiB), RSS do processo Node:
+
+| Corrida | Pico de RSS |
+|---|---|
+| Sem limite (`UPSERT_BATCH_SIZE=500`, mapa de concelhos em memória) | **1043,2 MiB** |
+| Com limite (`--max-old-space-size=320`, lotes de 50, concelhos gravados em *streaming*) | **378,2 MiB** |
+
+O servidor de produção tem pouca RAM. `npm start`, `npm run ingest` e o PM2 usam `--max-old-space-size=320`. O pico limitado ficou abaixo de 400 MiB.
+
 ## Privacidade
 
 As pessoas singulares já vêm pseudonimizadas nas fontes:
@@ -76,13 +87,13 @@ npm start
 
 | Variável | Predefinição |
 |---|---|
-| `PORT` | `3021` |
+| `PORT` | `3022` |
 | `NODE_ENV` | `production` no PM2 |
 | `MONGO_URI` | `mongodb://localhost:27017/apiaberta-fundos-eu` |
 | `MONGODB_URI` | alias de `MONGO_URI` |
 | `DATA_DIR` | `./data` |
 | `XLSX_MAX_SIZE` | `262144000` (250 MiB) |
-| `UPSERT_BATCH_SIZE` | `500` |
+| `UPSERT_BATCH_SIZE` | `50` |
 | `QUERY_MAX_TIME_MS` | `5000` |
 
 Fora de `NODE_ENV=production` o conector recusa MongoDB remoto (incluindo Atlas). Os testes usam Mongo em memória.
@@ -97,17 +108,17 @@ npm test
 pm2 start ecosystem.config.cjs
 ```
 
-Nome do processo: `apiaberta-fundos-eu`. Porta **3021**.
+Nome do processo: `apiaberta-fundos-eu`. Porta **3022**. A porta 3021 está reservada a `transparencia.apiaberta.pt`.
 
 ## Gateway (`/v1/fundos-eu`)
 
 Não altere o gateway neste repositório. No `apiaberta/gateway` é preciso:
 
-1. `src/config.js` — acrescentar `{ name: 'Fundos Europeus (PT2020 / PT2030 / PRR)', prefix: '/fundos-eu', target: process.env.FUNDOS_EU_SERVICE_URL || 'http://localhost:3021' }`
-2. `.env.example` — `FUNDOS_EU_SERVICE_URL=http://localhost:3021`
+1. `src/config.js` — acrescentar `{ name: 'Fundos Europeus (PT2020 / PT2030 / PRR)', prefix: '/fundos-eu', target: process.env.FUNDOS_EU_SERVICE_URL || 'http://localhost:3022' }`
+2. `.env.example` — `FUNDOS_EU_SERVICE_URL=http://localhost:3022`
 3. `src/plugins/cache.js` — TTL sugerido `/fundos-eu`: `3600` (as fontes PT2020 são mensais; o PRR actualiza todos os dias)
 
-O proxy já tira o prefixo `/v1` e reencaminha `/fundos-eu/...` para este conector. O collector de estado chama `GET http://localhost:3021/health`.
+O proxy já tira o prefixo `/v1` e reencaminha `/fundos-eu/...` para este conector. O collector de estado chama `GET http://localhost:3022/health`.
 
 ## Licença
 

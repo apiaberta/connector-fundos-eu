@@ -1,4 +1,4 @@
-export const PORT = parseInt(process.env.PORT || '3021', 10)
+export const PORT = parseInt(process.env.PORT || '3022', 10)
 
 export const DEFAULT_MONGO_URI = 'mongodb://localhost:27017/apiaberta-fundos-eu'
 
@@ -12,7 +12,7 @@ export const DADOS_GOV_API = 'https://dados.gov.pt/api/1/datasets'
 
 export const DATA_DIR = process.env.DATA_DIR || './data'
 export const XLSX_MAX_SIZE = parseInt(process.env.XLSX_MAX_SIZE || String(250 * 1024 * 1024), 10)
-export const UPSERT_BATCH_SIZE = parseInt(process.env.UPSERT_BATCH_SIZE || '500', 10)
+export const UPSERT_BATCH_SIZE = parseInt(process.env.UPSERT_BATCH_SIZE || '50', 10)
 export const QUERY_MAX_TIME_MS = parseInt(process.env.QUERY_MAX_TIME_MS || '5000', 10)
 
 export const INGEST_CRON = '0 4 * * *'

@@ -143,7 +143,7 @@ async function parseResource (source, filePath, { log, runStarted }) {
     let index = null
     let anonSeq = 0
     const now = runStarted
-    const concelhosByProject = new Map()
+    const concelhoOps = []
 
     for await (const row of iterateXlsxRows(filePath, { sheetName: source.sheetName || undefined })) {
         if (!header) {
@@ -226,15 +226,22 @@ async function parseResource (source, filePath, { log, runStarted }) {
             counts.participacoes += 1
             queueBeneficiary(part, seenBenef, benefOps, counts, now)
             if (part.concelho) {
-                const key = `${part.fonte}|${part.codigo_operacao}`
-                if (!concelhosByProject.has(key)) concelhosByProject.set(key, new Set())
-                concelhosByProject.get(key).add(part.concelho)
+                concelhoOps.push({
+                    updateOne: {
+                        filter: { fonte: part.fonte, codigo_operacao: part.codigo_operacao },
+                        update: {
+                            $addToSet: { concelhos: part.concelho },
+                            $set: { concelho: part.concelho }
+                        }
+                    }
+                })
             }
         }
 
         if (projectOps.length >= UPSERT_BATCH_SIZE) await flush(EuProject, projectOps)
         if (partOps.length >= UPSERT_BATCH_SIZE) await flush(EuParticipation, partOps)
         if (benefOps.length >= UPSERT_BATCH_SIZE) await flush(EuBeneficiary, benefOps)
+        if (concelhoOps.length >= UPSERT_BATCH_SIZE) await flush(EuProject, concelhoOps)
 
         if (counts.linhas % 50000 === 0) {
             logLine(log, { recurso: source.id, linhas: counts.linhas }, 'Ingest progress')
@@ -244,28 +251,7 @@ async function parseResource (source, filePath, { log, runStarted }) {
     await flush(EuProject, projectOps)
     await flush(EuParticipation, partOps)
     await flush(EuBeneficiary, benefOps)
-
-    if (concelhosByProject.size) {
-        const ops = []
-        for (const [key, set] of concelhosByProject) {
-            const [fonte, ...rest] = key.split('|')
-            const codigo = rest.join('|')
-            const concelhos = [...set]
-            ops.push({
-                updateOne: {
-                    filter: { fonte, codigo_operacao: codigo },
-                    update: {
-                        $set: {
-                            concelhos,
-                            concelho: concelhos[0] || null
-                        }
-                    }
-                }
-            })
-            if (ops.length >= UPSERT_BATCH_SIZE) await flush(EuProject, ops)
-        }
-        await flush(EuProject, ops)
-    }
+    await flush(EuProject, concelhoOps)
 
     // Drop rows from this resource that disappeared in the new file.
     await EuProject.deleteMany({ recurso: source.id, synced_at: { $lt: runStarted } })
@@ -312,13 +298,52 @@ export async function rebuildEntities () {
                 participacoes: { $sum: 1 }
             }
         }
-    ]).allowDiskUse(true).cursor({ batchSize: 500 })
+    ]).allowDiskUse(true).sort({ '_id.nif': 1 }).cursor({ batchSize: 100 })
 
-    const byNif = new Map()
+    const now = new Date()
+    const ops = []
+    let current = null
+    let written = 0
+
+    const queueCurrent = () => {
+        if (!current) return
+        const nomes = [...current.nomes]
+        const tipos = [...current.tipos]
+        const tipo = tipos.includes('empresa')
+            ? 'empresa'
+            : tipos.includes('organismo-publico')
+                ? 'organismo-publico'
+                : (tipos[0] || 'outro')
+        ops.push({
+            updateOne: {
+                filter: { nif: current.nif },
+                update: {
+                    $set: {
+                        nif: current.nif,
+                        nome: nomes[0] || null,
+                        nomes,
+                        tipo,
+                        nif_valido: current.nif_valido,
+                        fontes: [...current.fontes],
+                        periodos: [...current.periodos],
+                        totais: current.totais,
+                        projetos: current.projetos.size,
+                        synced_at: now
+                    }
+                },
+                upsert: true
+            }
+        })
+        written += 1
+        current = null
+    }
+
     for await (const row of cursor) {
         const nif = row._id.nif
-        if (!byNif.has(nif)) {
-            byNif.set(nif, {
+        if (!current || current.nif !== nif) {
+            queueCurrent()
+            if (ops.length >= UPSERT_BATCH_SIZE) await flush(EuEntity, ops)
+            current = {
                 nif,
                 nomes: new Set(),
                 tipos: new Set(),
@@ -327,20 +352,19 @@ export async function rebuildEntities () {
                 periodos: new Set(),
                 projetos: new Set(),
                 totais: {}
-            })
+            }
         }
-        const entity = byNif.get(nif)
         for (const nome of row.nomes || []) {
-            if (nome) entity.nomes.add(nome)
+            if (nome) current.nomes.add(nome)
         }
-        for (const tipo of row.tipos || []) entity.tipos.add(tipo)
-        if (row.nif_valido === false) entity.nif_valido = false
-        entity.fontes.add(row._id.fonte)
-        entity.periodos.add(row._id.periodo)
+        for (const tipo of row.tipos || []) current.tipos.add(tipo)
+        if (row.nif_valido === false) current.nif_valido = false
+        current.fontes.add(row._id.fonte)
+        current.periodos.add(row._id.periodo)
         for (const codigo of row.projetos || []) {
-            entity.projetos.add(`${row._id.fonte}|${codigo}`)
+            current.projetos.add(`${row._id.fonte}|${codigo}`)
         }
-        entity.totais[`${row._id.fonte}|${row._id.periodo}`] = {
+        current.totais[`${row._id.fonte}|${row._id.periodo}`] = {
             fonte: row._id.fonte,
             periodo: row._id.periodo,
             montante_aprovado: row.montante_aprovado || 0,
@@ -349,42 +373,10 @@ export async function rebuildEntities () {
             participacoes: row.participacoes || 0
         }
     }
-
-    const now = new Date()
-    const ops = []
-    for (const entity of byNif.values()) {
-        const nomes = [...entity.nomes]
-        const tipos = [...entity.tipos]
-        const tipo = tipos.includes('empresa')
-            ? 'empresa'
-            : tipos.includes('organismo-publico')
-                ? 'organismo-publico'
-                : (tipos[0] || 'outro')
-        ops.push({
-            updateOne: {
-                filter: { nif: entity.nif },
-                update: {
-                    $set: {
-                        nif: entity.nif,
-                        nome: nomes[0] || null,
-                        nomes,
-                        tipo,
-                        nif_valido: entity.nif_valido,
-                        fontes: [...entity.fontes],
-                        periodos: [...entity.periodos],
-                        totais: entity.totais,
-                        projetos: entity.projetos.size,
-                        synced_at: now
-                    }
-                },
-                upsert: true
-            }
-        })
-        if (ops.length >= UPSERT_BATCH_SIZE) await flush(EuEntity, ops)
-    }
+    queueCurrent()
     await flush(EuEntity, ops)
     await EuEntity.deleteMany({ synced_at: { $lt: now } })
-    return byNif.size
+    return written
 }
 
 export async function computeStats () {
