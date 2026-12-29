@@ -3,6 +3,11 @@ import {
     EuEntity,
     EuParticipation,
     EuProject,
+    EuAggPrograma,
+    EuAggRanking,
+    EuAggRegiao,
+    EuAggResumo,
+    EuAggSerie,
     IngestRun,
     StatsSnapshot
 } from './models.js'
@@ -43,6 +48,23 @@ export const INDEXES = {
     ],
     eu_stats: [
         { keys: { updated_at: -1 }, options: { name: 'updated_at_-1' } }
+    ],
+    eu_agg_resumo: [
+        { keys: { fonte: 1, periodo: 1, programa: 1 }, options: { name: 'fonte_1_periodo_1_programa_1' } }
+    ],
+    eu_agg_ranking: [
+        { keys: { nif: 1 }, options: { unique: true, name: 'nif_1' } },
+        { keys: { tipo: 1, montante_aprovado: -1 }, options: { name: 'tipo_1_montante_aprovado_-1' } },
+        { keys: { fontes: 1, montante_aprovado: -1 }, options: { name: 'fontes_1_montante_aprovado_-1' } }
+    ],
+    eu_agg_regioes: [
+        { keys: { nivel: 1, montante_aprovado: -1 }, options: { name: 'nivel_1_montante_aprovado_-1' } }
+    ],
+    eu_agg_programas: [
+        { keys: { fonte: 1, programa: 1, fundo: 1 }, options: { name: 'fonte_1_programa_1_fundo_1' } }
+    ],
+    eu_agg_serie: [
+        { keys: { ano: 1 }, options: { unique: true, name: 'ano_1' } }
     ]
 }
 
@@ -52,7 +74,12 @@ const MODEL_BY_COLLECTION = {
     eu_participations: () => EuParticipation,
     eu_entities: () => EuEntity,
     ingest_runs: () => IngestRun,
-    eu_stats: () => StatsSnapshot
+    eu_stats: () => StatsSnapshot,
+    eu_agg_resumo: () => EuAggResumo,
+    eu_agg_ranking: () => EuAggRanking,
+    eu_agg_regioes: () => EuAggRegiao,
+    eu_agg_programas: () => EuAggPrograma,
+    eu_agg_serie: () => EuAggSerie
 }
 
 export async function ensureIndexes (models = {}) {

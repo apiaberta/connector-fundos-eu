@@ -103,11 +103,87 @@ const StatsSnapshotSchema = new mongoose.Schema({
     updated_at: { type: Date, default: Date.now }
 }, { collection: 'eu_stats' })
 
+const aggOpts = { strict: false }
+
+const EuAggResumoSchema = new mongoose.Schema({
+    fonte: String,
+    periodo: String,
+    programa: String,
+    montante_aprovado: Number,
+    montante_ue: Number,
+    montante_pago: Number,
+    projetos: Number,
+    beneficiarios: Number,
+    empresas: Number,
+    synced_at: Date
+}, { collection: 'eu_agg_resumo', ...aggOpts })
+
+const EuAggRankingSchema = new mongoose.Schema({
+    nif: { type: String, required: true },
+    nome: String,
+    tipo: String,
+    montante_aprovado: Number,
+    montante_ue: Number,
+    montante_pago: Number,
+    projetos: Number,
+    fontes: [String],
+    programas: [String],
+    regioes: [String],
+    concelhos: [String],
+    por_fonte: mongoose.Schema.Types.Mixed,
+    synced_at: Date
+}, { collection: 'eu_agg_ranking', ...aggOpts })
+
+const EuAggRegiaoSchema = new mongoose.Schema({
+    nivel: String,
+    regiao: String,
+    montante_aprovado: Number,
+    montante_ue: Number,
+    montante_pago: Number,
+    projetos: Number,
+    synced_at: Date
+}, { collection: 'eu_agg_regioes', ...aggOpts })
+
+const EuAggProgramaSchema = new mongoose.Schema({
+    fonte: String,
+    programa: String,
+    fundo: String,
+    montante_aprovado: Number,
+    montante_ue: Number,
+    montante_pago: Number,
+    projetos: Number,
+    synced_at: Date
+}, { collection: 'eu_agg_programas', ...aggOpts })
+
+const EuAggSerieSchema = new mongoose.Schema({
+    ano: String,
+    montante_aprovado: Number,
+    montante_ue: Number,
+    montante_pago: Number,
+    projetos: Number,
+    synced_at: Date
+}, { collection: 'eu_agg_serie', ...aggOpts })
+
+const EuAggMetaSchema = new mongoose.Schema({
+    _id: String,
+    ultima_atualizacao: Date,
+    cobertura: mongoose.Schema.Types.Mixed,
+    regra_dupla_contagem: String,
+    duration_ms: Number
+}, { collection: 'eu_agg_meta' })
+
 export const EuProject = mongoose.model('EuProject', EuProjectSchema)
 export const EuBeneficiary = mongoose.model('EuBeneficiary', EuBeneficiarySchema)
 export const EuParticipation = mongoose.model('EuParticipation', EuParticipationSchema)
 export const EuEntity = mongoose.model('EuEntity', EuEntitySchema)
 export const IngestRun = mongoose.model('IngestRun', IngestRunSchema)
 export const StatsSnapshot = mongoose.model('StatsSnapshot', StatsSnapshotSchema)
+export const EuAggResumo = mongoose.model('EuAggResumo', EuAggResumoSchema)
+export const EuAggRanking = mongoose.model('EuAggRanking', EuAggRankingSchema)
+export const EuAggRegiao = mongoose.model('EuAggRegiao', EuAggRegiaoSchema)
+export const EuAggPrograma = mongoose.model('EuAggPrograma', EuAggProgramaSchema)
+export const EuAggSerie = mongoose.model('EuAggSerie', EuAggSerieSchema)
+export const EuAggMeta = mongoose.model('EuAggMeta', EuAggMetaSchema)
 
 export const STATS_ID = 'fundos-eu'
+export const AGG_META_ID = 'fundos-eu'
